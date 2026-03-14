@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LabTrack — Visitadores Médicos</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{
+  --celeste:#0EA5E9;
+  --celeste-dark:#0284C7;
+  --celeste-glow:rgba(14,165,233,.15);
+  --rojo:#FF4B6E;
+  --amarillo:#F59E0B;
+  --verde:#10B981;
+  --morado:#8B5CF6;
+  --bg:#080F1A;
+  --bg2:#0D1829;
+  --bg3:#162035;
+  --card:#111E33;
+  --card2:#1A2B45;
+  --border:rgba(255,255,255,.07);
+  --text:#E8EDF8;
+  --text2:#8A96B0;
+  --text3:#5A6480;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+/* LOADING */
+#loading-overlay{position:fixed;inset:0;background:var(--bg);z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;}
+.load-logo{width:72px;height:72px;background:var(--celeste);border-radius:20px;display:flex;align-items:center;justify-content:center;}
+.load-logo svg{width:40px;height:40px;}
+.load-spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--celeste);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.load-text{font-size:14px;color:var(--text2);}
+/* LOGIN */
+#login-screen{display:none;min-height:100vh;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 60% 20%,rgba(14,165,233,.08) 0%,transparent 60%);}
+.login-card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:40px 36px;width:100%;max-width:440px;}
+.login-logo{display:flex;align-items:center;gap:12px;margin-bottom:32px;justify-content:center;}
+.logo-icon{width:52px;height:52px;background:var(--celeste);border-radius:14px;display:flex;align-items:center;justify-content:center;}
+.logo-icon svg{width:28px;height:28px;}
+.logo-title{font-family:'Syne',sans-serif;font-size:26px;font-weight:800;color:var(--text);}
+.logo-title span{color:var(--celeste);}
+.login-sub{text-align:center;color:var(--text2);font-size:13px;margin-bottom:28px;}
+.role-tabs{display:flex;background:var(--bg2);border-radius:12px;padding:4px;margin-bottom:24px;gap:4px;}
+.role-tab{flex:1;padding:10px;border-radius:9px;border:none;background:transparent;color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;transition:.2s;display:flex;align-items:center;justify-content:center;gap:6px;}
+.role-tab.active{background:var(--celeste);color:#000;font-weight:600;}
+.form-group{margin-bottom:16px;}
+.form-group label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;}
+.form-group select,.form-group input{width:100%;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:.2s;}
+.form-group select:focus,.form-group input:focus{border-color:var(--celeste);}
+.btn-login{width:100%;padding:14px;background:var(--celeste);color:#000;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;letter-spacing:.3px;transition:.2s;margin-top:8px;}
+.btn-login:hover{background:var(--celeste-dark);}
+/* APP SHELL */
+#app{display:none;min-height:100vh;flex-direction:column;}
+.topbar{background:var(--card);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100;}
+.topbar-logo{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;flex:1;}
+.topbar-logo span{color:var(--celeste);}
+.conn-status{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);}
+.conn-dot{width:6px;height:6px;border-radius:50%;}
+.conn-dot.online{background:var(--celeste);animation:pulse 2s infinite;}
+.conn-dot.offline{background:var(--text3);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+.user-avatar{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;background:var(--celeste);color:#000;flex-shrink:0;}
+.user-info{flex-shrink:0;}
+.user-name{font-size:14px;font-weight:500;}
+.user-role{font-size:11px;color:var(--text2);}
+.btn-logout{background:var(--bg3);border:1px solid var(--border);color:var(--text2);padding:6px 12px;border-radius:8px;font-size:12px;cursor:pointer;transition:.2s;}
+.btn-logout:hover{border-color:var(--rojo);color:var(--rojo);}
+.nav-tabs{display:flex;background:var(--bg2);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+.nav-tabs::-webkit-scrollbar{display:none;}
+.nav-tab{padding:14px 18px;border:none;background:transparent;color:var(--text2);font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:.2s;font-family:'DM Sans',sans-serif;}
+.nav-tab.active{color:var(--celeste);border-bottom-color:var(--celeste);}
+/* TABS */
+.tab-content{display:none;padding:20px;max-width:1200px;margin:0 auto;}
+.tab-content.active{display:block;}
+#tab-powerbi{padding:0;max-width:100%;overflow:hidden;}
+/* STATS */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;text-align:center;}
+.stat-num{font-family:'Syne',sans-serif;font-size:32px;font-weight:800;color:var(--celeste);}
+.stat-label{font-size:12px;color:var(--text2);margin-top:4px;}
+/* SECTION HEADERS */
+.section-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;}
+.section-header h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;}
+/* TARJETAS VISITA */
+.visita-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;gap:12px;margin-bottom:10px;position:relative;overflow:hidden;}
+.visita-status{width:4px;border-radius:2px;flex-shrink:0;background:var(--text3);}
+.visita-status.en-curso{background:var(--celeste);}
+.visita-status.completada{background:var(--verde);}
+.visita-info{flex:1;min-width:0;}
+.visita-medico{font-weight:600;font-size:15px;margin-bottom:2px;}
+.visita-meta{font-size:12px;color:var(--text2);margin-bottom:8px;}
+.visita-tags{display:flex;flex-wrap:wrap;gap:6px;}
+.tag{font-size:11px;padding:3px 9px;border-radius:99px;font-weight:500;}
+.tag.gris{background:var(--bg3);color:var(--text2);}
+.tag.celeste{background:rgba(14,165,233,.15);color:var(--celeste);}
+.tag.verde{background:rgba(16,185,129,.15);color:var(--verde);}
+.tag.rojo{background:rgba(255,75,110,.15);color:var(--rojo);}
+.tag.amarillo{background:rgba(245,158,11,.15);color:var(--amarillo);}
+.tag.morado{background:rgba(139,92,246,.15);color:var(--morado);}
+.visita-hora{font-size:12px;color:var(--text2);text-align:right;flex-shrink:0;}
+/* MAPA */
+.map-wrap{border-radius:16px;overflow:hidden;border:1px solid var(--border);}
+#mapa,#mapa-corp{height:420px;background:var(--bg2);}
+.map-header{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+.map-header h3{font-family:'Syne',sans-serif;font-size:15px;font-weight:700;}
+/* AGENDA */
+.agenda-grid{display:flex;flex-direction:column;gap:10px;}
+.agenda-item{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:14px;}
+.agenda-hora{font-size:13px;font-weight:600;color:var(--celeste);min-width:50px;}
+.agenda-info{flex:1;}
+.agenda-medico{font-size:14px;font-weight:600;}
+.agenda-lugar{font-size:12px;color:var(--text2);}
+.agenda-status{font-size:11px;padding:3px 10px;border-radius:99px;}
+/* TABLA HISTORIAL */
+.filtros{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.filtro-btn{padding:7px 14px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12px;cursor:pointer;transition:.2s;font-family:'DM Sans',sans-serif;}
+.filtro-btn.active{background:var(--celeste);color:#000;border-color:var(--celeste);}
+.tabla-wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--border);}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{padding:12px 14px;text-align:left;background:var(--card2);color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+td{padding:11px 14px;border-top:1px solid var(--border);}
+tr:hover td{background:var(--card);}
+/* GRID VISITADORES */
+.visitadores-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+.visitador-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;}
+.vis-header{display:flex;align-items:center;gap:14px;margin-bottom:16px;}
+.vis-avatar{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;color:#000;flex-shrink:0;}
+.vis-stats{display:flex;gap:8px;margin-top:12px;}
+.vis-stat{flex:1;background:var(--bg2);border-radius:8px;padding:8px;text-align:center;}
+.vis-stat-n{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;color:var(--celeste);}
+.vis-stat-l{font-size:11px;color:var(--text2);}
+/* MODAL */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:500;display:flex;align-items:flex-end;justify-content:center;opacity:0;pointer-events:none;transition:.3s;}
+.modal-overlay.open{opacity:1;pointer-events:all;}
+.modal{background:var(--card2);border:1px solid var(--border);border-radius:24px 24px 0 0;padding:28px 24px 40px;width:100%;max-width:540px;transform:translateY(100%);transition:.35s cubic-bezier(.4,0,.2,1);max-height:90vh;overflow-y:auto;}
+.modal-overlay.open .modal{transform:translateY(0);}
+.modal-handle{width:40px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 24px;}
+.modal h2{font-family:'Syne',sans-serif;font-size:20px;font-weight:800;margin-bottom:6px;}
+.modal p{color:var(--text2);font-size:14px;margin-bottom:24px;}
+.modal .form-group select,.modal .form-group input,.modal .form-group textarea{width:100%;padding:12px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:14px;outline:none;transition:.2s;}
+.modal .form-group textarea{resize:vertical;min-height:80px;}
+.modal .form-group select:focus,.modal .form-group input:focus,.modal .form-group textarea:focus{border-color:var(--celeste);}
+.modal-actions{display:flex;gap:10px;margin-top:20px;}
+.btn-cancel{flex:1;padding:13px;background:transparent;border:1px solid var(--border);border-radius:12px;color:var(--text2);font-size:14px;cursor:pointer;font-family:'DM Sans',sans-serif;}
+.btn-submit{flex:2;padding:13px;background:var(--celeste);border:none;border-radius:12px;color:#000;font-size:14px;font-weight:700;cursor:pointer;font-family:'Syne',sans-serif;}
+.btn-submit:disabled{opacity:.5;cursor:not-allowed;}
+/* RESULTADO BADGE */
+.resultado-receto{background:rgba(16,185,129,.15);color:var(--verde);}
+.resultado-intereso{background:rgba(14,165,233,.15);color:var(--celeste);}
+.resultado-rechazo{background:rgba(255,75,110,.15);color:var(--rojo);}
+.resultado-noestaba{background:rgba(90,100,128,.15);color:var(--text2);}
+/* GPS */
+.gps-indicator{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;font-size:13px;}
+.gps-indicator.ok{border-color:var(--celeste);color:var(--celeste);}
+.gps-indicator.loading{border-color:var(--amarillo);color:var(--amarillo);}
+.gps-indicator.error{border-color:var(--rojo);color:var(--rojo);}
+/* FAB */
+.fab{position:fixed;bottom:28px;right:24px;z-index:400;background:var(--celeste);color:#000;border:none;border-radius:50px;padding:14px 22px;font-size:14px;font-weight:700;cursor:pointer;display:none;align-items:center;gap:8px;font-family:'Syne',sans-serif;box-shadow:0 4px 20px rgba(14,165,233,.35);transition:.2s;}
+.fab:hover{opacity:.9;transform:scale(1.04);}
+/* EMPTY */
+.empty{text-align:center;padding:48px 20px;color:var(--text2);}
+.empty-icon{font-size:40px;margin-bottom:12px;}
+/* TOAST */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--celeste);color:#000;padding:12px 24px;border-radius:12px;font-family:'Syne',sans-serif;font-weight:700;font-size:14px;z-index:9999;transition:.35s cubic-bezier(.4,0,.2,1);white-space:nowrap;}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.error{background:var(--rojo);color:#fff;}
+/* FOTO */
+.foto-upload{border:2px dashed var(--border);border-radius:12px;padding:24px;text-align:center;cursor:pointer;transition:.2s;}
+.foto-upload:hover{border-color:var(--celeste);}
+.foto-upload input{display:none;}
+.foto-previews{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
+.foto-preview{width:72px;height:72px;object-fit:cover;border-radius:8px;border:1px solid var(--border);}
+/* AGENDA BOTÓN */
+.btn-agenda{padding:8px 14px;background:var(--celeste);color:#000;border:none;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;}
+/* RESPONSIVE */
+@media(max-width:600px){
+  .tab-content{padding:12px;}
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+  .modal{padding:20px 16px 32px;}
+  .modal-overlay{align-items:center;}
+  .modal{border-radius:24px;}
+}
+/* SCROLLBAR */
+::-webkit-scrollbar{width:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--card2);border-radius:3px;}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-overlay">
+  <div class="load-logo">
+    <svg viewBox="0 0 40 40" fill="none">
+      <rect x="4" y="10" width="6" height="20" rx="2" fill="white"/>
+      <rect x="4" y="22" width="16" height="6" rx="2" fill="white"/>
+      <circle cx="28" cy="16" r="5" fill="white"/>
+      <rect x="25" y="22" width="6" height="8" rx="2" fill="white"/>
+    </svg>
+  </div>
+  <div class="load-spinner"></div>
+  <div class="load-text">Conectando con Firebase...</div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 40 40" fill="none">
+          <rect x="4" y="10" width="6" height="20" rx="2" fill="white"/>
+          <rect x="4" y="22" width="16" height="6" rx="2" fill="white"/>
+          <circle cx="28" cy="16" r="5" fill="white"/>
+          <rect x="25" y="22" width="6" height="8" rx="2" fill="white"/>
+        </svg>
+      </div>
+      <div class="logo-title">Lab<span>Track</span></div>
+    </div>
+    <p class="login-sub">Sistema de visitas médicas en tiempo real</p>
+    <div class="role-tabs">
+      <button class="role-tab active" onclick="setRole('visitador')">👤 Visitador</button>
+      <button class="role-tab" onclick="setRole('corporativo')">🏢 Corporativo</button>
+    </div>
+    <div id="select-usuario-group">
+      <div class="form-group">
+        <label>Usuario</label>
+        <select id="select-usuario">
+          <option value="">Seleccioná tu usuario...</option>
+          <option value="visitador1">Ana Martínez — Cardiología</option>
+          <option value="visitador2">Carlos Ruiz — Oncología</option>
+          <option value="visitador3">María López — Pediatría</option>
+          <option value="visitador4">Diego Torres — Neurología</option>
+        </select>
+      </div>
+    </div>
+    <div id="select-admin-group" style="display:none;">
+      <div class="form-group">
+        <label>Contraseña</label>
+        <input type="password" id="input-admin" placeholder="Contraseña corporativo..."/>
+      </div>
+    </div>
+    <button class="btn-login" onclick="login()">Entrar al sistema →</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="topbar-logo">Lab<span>Track</span></div>
+    <div class="conn-status">
+      <div class="conn-dot offline" id="conn-dot"></div>
+      <span id="conn-text" style="color:var(--text3)">Conectando</span>
+    </div>
+    <div class="user-avatar" id="user-avatar">?</div>
+    <div class="user-info">
+      <div class="user-name" id="user-name-display">-</div>
+      <div class="user-role" id="user-role-display">-</div>
+    </div>
+    <a id="btn-powerbi-header" href="#" target="_blank" style="display:none;align-items:center;gap:6px;background:#F2C811;color:#000;font-weight:600;font-size:12px;padding:7px 12px;border-radius:8px;text-decoration:none;margin-right:6px;">📊 Power BI</a>
+    <button class="btn-logout" onclick="logout()">Salir</button>
+  </div>
+  <div class="nav-tabs" id="nav-tabs"></div>
+  <div id="tabs-container">
+
+    <!-- TAB INICIO (visitador) -->
+    <div class="tab-content active" id="tab-inicio">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="stat-hoy">0</div><div class="stat-label">Visitas hoy</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-mes">0</div><div class="stat-label">Este mes</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-pend">0</div><div class="stat-label">Médicos pendientes</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-receto" style="color:var(--verde)">0</div><div class="stat-label">Recetaron</div></div>
+      </div>
+      <div class="section-header">
+        <h3>Visitas de hoy</h3>
+        <button onclick="abrirModal()" style="background:var(--celeste);color:#000;border:none;border-radius:10px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;">+ Registrar visita</button>
+      </div>
+      <div id="visitas-hoy">
+        <div class="empty"><div class="empty-icon">🩺</div><h3>Sin visitas hoy</h3><p>Toca "Registrar visita" para comenzar</p></div>
+      </div>
+    </div>
+
+    <!-- TAB AGENDA -->
+    <div class="tab-content" id="tab-agenda">
+      <div class="section-header">
+        <h3>Mi agenda de hoy</h3>
+        <button class="btn-agenda" onclick="abrirModalAgenda()">+ Planificar visita</button>
+      </div>
+      <div id="agenda-list">
+        <div class="empty"><div class="empty-icon">📅</div><h3>Sin visitas planificadas</h3><p>Agendá tus visitas del día</p></div>
+      </div>
+    </div>
+
+    <!-- TAB MAPA VISITADOR -->
+    <div class="tab-content" id="tab-mapa">
+      <div class="map-wrap">
+        <div class="map-header"><h3>📍 Mis médicos</h3></div>
+        <div id="mapa"></div>
+      </div>
+    </div>
+
+    <!-- TAB HISTORIAL -->
+    <div class="tab-content" id="tab-historial">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+        <div class="filtros" id="filtros-wrap" style="margin:0;"></div>
+        <button onclick="exportarExcel()" style="display:inline-flex;align-items:center;gap:6px;background:#1D6F42;color:#fff;font-weight:600;font-size:13px;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;">📥 Exportar Excel</button>
+      </div>
+      <div class="tabla-wrap">
+        <table>
+          <thead><tr>
+            <th>Médico</th><th>Especialidad</th><th>Visitador</th><th>Producto</th>
+            <th>Resultado</th><th>Entrada</th><th>Salida</th><th>Estado</th>
+          </tr></thead>
+          <tbody id="tabla-historial"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- TAB ALERTAS 2 MESES -->
+    <div class="tab-content" id="tab-alerta2">
+      <div class="section-header"><h3>⚠️ Médicos sin visita entre 2 y 6 meses</h3></div>
+      <div id="lista-alerta2"></div>
+    </div>
+
+    <!-- TAB ALERTAS 6 MESES -->
+    <div class="tab-content" id="tab-alerta6">
+      <div class="section-header"><h3>🔴 Médicos sin visita entre 6 meses y 1 año</h3></div>
+      <div id="lista-alerta6"></div>
+    </div>
+
+    <!-- TAB ALERTAS MAS 1 AÑO -->
+    <div class="tab-content" id="tab-alerta12">
+      <div class="section-header"><h3><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#A32D2D;margin-right:6px;vertical-align:middle;"></span>Médicos sin visita hace más de 1 año</h3></div>
+      <div id="lista-alerta12"></div>
+    </div>
+
+    <!-- TAB DASHBOARD CORPORATIVO -->
+    <div class="tab-content" id="tab-dashboard">
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="stat-corp-hoy">0</div><div class="stat-label">Visitas hoy</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-corp-mes">0</div><div class="stat-label">Este mes</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-corp-receto" style="color:var(--verde)">0</div><div class="stat-label">Recetaron</div></div>
+        <div class="stat-card"><div class="stat-num" id="stat-sin" style="color:var(--rojo)">0</div><div class="stat-label">Sin visita 7 días</div></div>
+      </div>
+      <div class="section-header"><h3>Mapa en tiempo real</h3></div>
+      <div class="map-wrap" style="margin-bottom:24px;">
+        <div class="map-header"><h3>📍 Visitadores activos</h3></div>
+        <div id="mapa-corp"></div>
+      </div>
+      <div class="section-header"><h3>Últimas visitas — todos los visitadores</h3></div>
+      <div id="visitas-corp-list"></div>
+    </div>
+
+    <!-- TAB VISITADORES -->
+    <div class="tab-content" id="tab-visitadores">
+      <div class="section-header"><h3>Estado de visitadores</h3></div>
+      <div class="visitadores-grid" id="visitadores-grid"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- FAB AGREGAR MÉDICO -->
+<button class="fab" id="fab-medico" onclick="abrirModalMedico()">+ Agregar médico</button>
+
+<!-- MODAL REGISTRAR VISITA -->
+<div class="modal-overlay" id="modal-overlay" onclick="cerrarModalOut(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Registrar visita</h2>
+    <p>Tu ubicación GPS se guarda automáticamente</p>
+    <div class="form-group">
+      <label>Médico visitado</label>
+      <select id="sel-medico"><option value="">Seleccioná el médico...</option></select>
+    </div>
+    <div class="form-group">
+      <label>Producto / Muestra entregada</label>
+      <select id="sel-producto">
+        <option value="">Seleccioná el producto...</option>
+        <option value="Producto A">Producto A</option>
+        <option value="Producto B">Producto B</option>
+        <option value="Muestra C">Muestra C</option>
+        <option value="Muestra D">Muestra D</option>
+        <option value="Material informativo">Material informativo</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Resultado de la visita</label>
+      <select id="sel-resultado">
+        <option value="">Seleccioná el resultado...</option>
+        <option value="receto">✅ Recetó el producto</option>
+        <option value="intereso">🔵 Se interesó</option>
+        <option value="rechazo">❌ Rechazó</option>
+        <option value="noestaba">⚫ No estaba / No atendió</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Tipo de visita</label>
+      <select id="sel-tipo">
+        <option value="rutina">Rutina</option>
+        <option value="seguimiento">Seguimiento</option>
+        <option value="lanzamiento">Lanzamiento de producto</option>
+        <option value="capacitacion">Capacitación</option>
+        <option value="urgente">Urgente</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Comentarios / Observaciones</label>
+      <textarea id="inp-comentarios" placeholder="¿Qué observaste en esta visita?"></textarea>
+    </div>
+    <div class="form-group">
+      <label>Fotos</label>
+      <div class="foto-upload" onclick="document.getElementById('inp-fotos').click()">
+        <input type="file" id="inp-fotos" accept="image/*" multiple onchange="prevFotos(event)">
+        <div style="font-size:24px;margin-bottom:6px">📷</div>
+        <p style="font-size:13px;color:var(--text2)">Toca para agregar fotos</p>
+      </div>
+      <div class="foto-previews" id="foto-previews"></div>
+    </div>
+    <div class="form-group">
+      <label>Ubicación GPS</label>
+      <div class="gps-indicator loading" id="gps-ind">
+        <span>📡</span><span id="gps-txt">Obteniendo ubicación...</span>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="cerrarModal()">Cancelar</button>
+      <button class="btn-submit" id="btn-submit" onclick="guardarVisita()" disabled>Guardar visita ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL AGENDA -->
+<div class="modal-overlay" id="modal-agenda-overlay" onclick="cerrarModalAgendaOut(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Planificar visita</h2>
+    <p>Agendá una visita para hoy</p>
+    <div class="form-group">
+      <label>Médico</label>
+      <select id="agenda-medico"><option value="">Seleccioná el médico...</option></select>
+    </div>
+    <div class="form-group">
+      <label>Hora estimada</label>
+      <input type="time" id="agenda-hora"/>
+    </div>
+    <div class="form-group">
+      <label>Notas</label>
+      <input type="text" id="agenda-notas" placeholder="Ej: Llevar muestra D"/>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="cerrarModalAgenda()">Cancelar</button>
+      <button class="btn-submit" onclick="guardarAgenda()">Agendar ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO MÉDICO -->
+<div class="modal-overlay" id="modal-medico-overlay" onclick="cerrarModalMedicoOut(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h2>Nuevo médico</h2>
+    <p>El médico se agrega al sistema en tiempo real</p>
+    <div class="form-group">
+      <label>Nombre completo</label>
+      <input type="text" id="med-nombre" placeholder="Dr. Juan Pérez"/>
+    </div>
+    <div class="form-group">
+      <label>Especialidad</label>
+      <select id="med-especialidad">
+        <option value="">Seleccioná la especialidad...</option>
+        <option>Cardiología</option><option>Oncología</option><option>Pediatría</option>
+        <option>Neurología</option><option>Clínica médica</option><option>Traumatología</option>
+        <option>Ginecología</option><option>Dermatología</option><option>Psiquiatría</option>
+        <option>Otra</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Institución / Hospital</label>
+      <input type="text" id="med-institucion" placeholder="Ej: Hospital Central"/>
+    </div>
+    <div class="form-group">
+      <label>Ciudad</label>
+      <input type="text" id="med-ciudad" placeholder="Ej: Asunción"/>
+    </div>
+    <div class="form-group">
+      <label>Latitud</label>
+      <input type="number" id="med-lat" placeholder="-25.2867" step="any"/>
+    </div>
+    <div class="form-group">
+      <label>Longitud</label>
+      <input type="number" id="med-lng" placeholder="-57.6470" step="any"/>
+    </div>
+    <div class="form-group">
+      <label>Visitador asignado</label>
+      <select id="med-visitador"><option value="">Seleccioná un visitador...</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="cerrarModalMedico()">Cancelar</button>
+      <button class="btn-submit" onclick="guardarNuevoMedico()">Guardar médico ✓</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- FIREBASE -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getDatabase, ref, onValue, push, set, update, remove } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+import { getStorage, ref as sRef, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-storage.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA6Nf-eEdq4I1zhFukdgyHPylySoWvP22w",
+  authDomain: "labtrack-6faa3.firebaseapp.com",
+  databaseURL: "https://labtrack-6faa3-default-rtdb.firebaseio.com",
+  projectId: "labtrack-6faa3",
+  storageBucket: "labtrack-6faa3.firebasestorage.app",
+  messagingSenderId: "630258453310",
+  appId: "1:630258453310:web:ce56b42a09402edf723a6f",
+  measurementId: "G-38KP0CQRP7"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const storage = getStorage(app);
+window._fb = { db, ref, onValue, push, set, update, remove, storage, sRef, uploadBytes, getDownloadURL };
+window.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<script>
+// =============================================
+// DATOS MAESTROS
+// =============================================
+const VISITADORES = {
+  visitador1: { nombre:'Ana Martínez', especialidad:'Cardiología', color:'#0EA5E9', av:'AM', medicos:['med001','med002','med003','med004','med005'] },
+  visitador2: { nombre:'Carlos Ruiz', especialidad:'Oncología', color:'#8B5CF6', av:'CR', medicos:['med006','med007','med008','med009','med010'] },
+  visitador3: { nombre:'María López', especialidad:'Pediatría', color:'#10B981', av:'ML', medicos:['med011','med012','med013','med014','med015'] },
+  visitador4: { nombre:'Diego Torres', especialidad:'Neurología', color:'#F59E0B', av:'DT', medicos:['med016','med017','med018','med019','med020'] },
+};
+
+const MEDICOS = {
+  med001:{id:'med001',nombre:'Dr. Roberto Sánchez',especialidad:'Cardiología',institucion:'Hospital Central',ciudad:'Asunción',lat:-25.2867,lng:-57.6470},
+  med002:{id:'med002',nombre:'Dra. Carmen Flores',especialidad:'Cardiología',institucion:'Clínica San Roque',ciudad:'Asunción',lat:-25.2950,lng:-57.6250},
+  med003:{id:'med003',nombre:'Dr. Luis Benítez',especialidad:'Cardiología',institucion:'IPS Central',ciudad:'Asunción',lat:-25.2800,lng:-57.6100},
+  med004:{id:'med004',nombre:'Dra. Patricia Gómez',especialidad:'Cardiología',institucion:'Hospital Militar',ciudad:'Asunción',lat:-25.3050,lng:-57.5950},
+  med005:{id:'med005',nombre:'Dr. Héctor Ramírez',especialidad:'Cardiología',institucion:'Centro Médico La Costa',ciudad:'San Lorenzo',lat:-25.3400,lng:-57.5100},
+  med006:{id:'med006',nombre:'Dra. Silvia Méndez',especialidad:'Oncología',institucion:'Centro Oncológico',ciudad:'Asunción',lat:-25.2730,lng:-57.5850},
+  med007:{id:'med007',nombre:'Dr. Jorge Cardozo',especialidad:'Oncología',institucion:'Hospital de Clínicas',ciudad:'Asunción',lat:-25.2910,lng:-57.5780},
+  med008:{id:'med008',nombre:'Dra. Rosa Paredes',especialidad:'Oncología',institucion:'INCAN',ciudad:'San Lorenzo',lat:-25.3320,lng:-57.5040},
+  med009:{id:'med009',nombre:'Dr. Alberto Núñez',especialidad:'Oncología',institucion:'Clínica Privada Norte',ciudad:'Asunción',lat:-25.2640,lng:-57.6030},
+  med010:{id:'med010',nombre:'Dra. Isabel Castro',especialidad:'Oncología',institucion:'Hospital Italiano',ciudad:'Asunción',lat:-25.3010,lng:-57.6280},
+  med011:{id:'med011',nombre:'Dr. Marcos Villalba',especialidad:'Pediatría',institucion:'Hospital Pediátrico',ciudad:'Asunción',lat:-25.2980,lng:-57.5920},
+  med012:{id:'med012',nombre:'Dra. Ana Rojas',especialidad:'Pediatría',institucion:'IPS Pediátrico',ciudad:'Asunción',lat:-25.3100,lng:-57.5800},
+  med013:{id:'med013',nombre:'Dr. Fernando Ortiz',especialidad:'Pediatría',institucion:'Clínica Infantil',ciudad:'Fernando de la Mora',lat:-25.3380,lng:-57.5220},
+  med014:{id:'med014',nombre:'Dra. Claudia Vera',especialidad:'Pediatría',institucion:'Centro de Salud',ciudad:'Lambaré',lat:-25.3490,lng:-57.6050},
+  med015:{id:'med015',nombre:'Dr. Raúl Espínola',especialidad:'Pediatría',institucion:'Hospital Bautista',ciudad:'Asunción',lat:-25.2760,lng:-57.5980},
+  med016:{id:'med016',nombre:'Dra. Mónica Britez',especialidad:'Neurología',institucion:'Hospital Neurológico',ciudad:'Asunción',lat:-25.2880,lng:-57.6190},
+  med017:{id:'med017',nombre:'Dr. Pablo Acosta',especialidad:'Neurología',institucion:'Clínica Neuro Sur',ciudad:'Asunción',lat:-25.3200,lng:-57.5690},
+  med018:{id:'med018',nombre:'Dra. Laura Giménez',especialidad:'Neurología',institucion:'Instituto del Cerebro',ciudad:'San Lorenzo',lat:-25.3450,lng:-57.5080},
+  med019:{id:'med019',nombre:'Dr. Sergio Aguirre',especialidad:'Neurología',institucion:'Hospital de Emergencias',ciudad:'Asunción',lat:-25.2700,lng:-57.6370},
+  med020:{id:'med020',nombre:'Dra. Victoria Morales',especialidad:'Neurología',institucion:'Clínica Privada Centro',ciudad:'Asunción',lat:-25.2950,lng:-57.6140},
+};
+
+const BASE = {lat:-25.2867, lng:-57.6470};
+
+// =============================================
+// ESTADO GLOBAL
+// =============================================
+const S = {
+  role:null, uid:null,
+  visitas:{},
+  agenda:[],
+  gps:null,
+  mapaS:null, mapaC:null,
+  supMarkers:{}, myMarker:null,
+  fotosFiles:[], gpsWatch:null,
+};
+
+// =============================================
+// FIREBASE READY
+// =============================================
+window.addEventListener('firebase-ready', ()=>{
+  document.getElementById('loading-overlay').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  setConnStatus(true);
+});
+
+function setConnStatus(ok){
+  document.getElementById('conn-dot').className='conn-dot '+(ok?'online':'offline');
+  document.getElementById('conn-text').textContent=ok?'Conectado':'Sin conexión';
+  document.getElementById('conn-text').style.color=ok?'var(--celeste)':'var(--text3)';
+}
+
+// =============================================
+// LOGIN / LOGOUT
+// =============================================
+let currentRole='visitador';
+function setRole(r){
+  currentRole=r;
+  document.querySelectorAll('.role-tab').forEach((t,i)=>t.classList.toggle('active',(i===0&&r==='visitador')||(i===1&&r==='corporativo')));
+  document.getElementById('select-usuario-group').style.display=r==='visitador'?'block':'none';
+  document.getElementById('select-admin-group').style.display=r==='corporativo'?'block':'none';
+}
+
+function login(){
+  if(currentRole==='visitador'){
+    const v=document.getElementById('select-usuario').value;
+    if(!v){showToast('Seleccioná tu usuario','error');return;}
+    S.role='visitador';S.uid=v;
+  } else {
+    if(document.getElementById('input-admin').value!=='admin123'){showToast('Contraseña incorrecta','error');return;}
+    S.role='corporativo';S.uid='corp';
+  }
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='flex';
+  document.getElementById('app').style.flexDirection='column';
+  iniciarApp();
+}
+
+function logout(){
+  if(S.gpsWatch) navigator.geolocation.clearWatch(S.gpsWatch);
+  if(S.role==='visitador'&&window._fb){
+    const {db,ref,update}=window._fb;
+    update(ref(db,`visitadores_lab/${S.uid}`),{online:false,lastSeen:Date.now()});
+  }
+  S.role=null;S.uid=null;S.gps=null;S.mapaS=null;S.mapaC=null;S.supMarkers={};S.myMarker=null;
+  document.getElementById('fab-medico').style.display='none';
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+}
+
+// =============================================
+// INICIAR APP
+// =============================================
+function iniciarApp(){
+  const vis=VISITADORES[S.uid];
+  if(S.role==='visitador'){
+    document.getElementById('user-avatar').textContent=vis.av;
+    document.getElementById('user-avatar').style.background=vis.color;
+    document.getElementById('user-name-display').textContent=vis.nombre;
+    document.getElementById('user-role-display').textContent=vis.especialidad;
+    buildNav([
+      {label:'🏠 Inicio',tab:'tab-inicio'},
+      {label:'📅 Agenda',tab:'tab-agenda'},
+      {label:'📍 Mi mapa',tab:'tab-mapa'},
+      {label:'📋 Historial',tab:'tab-historial'},
+      {label:'⚠️ Sin visita 2m',tab:'tab-alerta2',color:'amber'},
+      {label:'🔴 Sin visita 6m',tab:'tab-alerta6',color:'red'},
+      {label:'● Más de 1 año',tab:'tab-alerta12',color:'darkred'},
+    ]);
+    suscribirVisitas();
+    suscribirAgenda();
+    iniciarGPS();
+  } else {
+    document.getElementById('user-avatar').textContent='🏢';
+    document.getElementById('user-avatar').style.background='var(--card2)';
+    document.getElementById('user-avatar').style.fontSize='18px';
+    document.getElementById('user-name-display').textContent='Corporativo';
+    document.getElementById('user-role-display').textContent='Vista general';
+    document.getElementById('fab-medico').style.display='flex';
+    buildNav([
+      {label:'📊 Dashboard',tab:'tab-dashboard'},
+      {label:'👥 Visitadores',tab:'tab-visitadores'},
+      {label:'📋 Historial',tab:'tab-historial'},
+      {label:'⚠️ Sin visita 2m',tab:'tab-alerta2',color:'amber'},
+      {label:'🔴 Sin visita 6m',tab:'tab-alerta6',color:'red'},
+      {label:'● Más de 1 año',tab:'tab-alerta12',color:'darkred'},
+    ]);
+    suscribirVisitas();
+    suscribirUbicaciones();
+  }
+}
+
+// =============================================
+// NAVEGACIÓN
+// =============================================
+function buildNav(tabs){
+  document.getElementById('nav-tabs').innerHTML=tabs.map((t,i)=>{
+    let style='';
+    if(t.color==='amber') style='style="color:#B45309;"';
+    else if(t.color==='red') style='style="color:#A32D2D;"';
+    else if(t.color==='darkred') style='style="color:#A32D2D;"';
+    return `<button class="nav-tab${i===0?' active':''}" ${style} onclick="switchTab('${t.tab}',this)" id="nav-${t.tab}">${t.label} <span id="badge-${t.tab}" style="display:none;background:currentColor;color:#fff;font-size:10px;border-radius:99px;padding:1px 6px;margin-left:3px;opacity:0.85;"></span></button>`;
+  }).join('');
+}
+
+function switchTab(id,el){
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+  if(id==='tab-mapa') setTimeout(()=>{if(!S.mapaS)initMapVis();else S.mapaS.invalidateSize();},100);
+  if(id==='tab-dashboard') setTimeout(()=>{if(!S.mapaC)initMapCorp();else S.mapaC.invalidateSize();},100);
+  if(id==='tab-historial') renderHistorial();
+  if(id==='tab-visitadores') renderVisitadores();
+  if(id==='tab-agenda') renderAgenda();
+  if(id==='tab-alerta2') renderAlertas(60,180,'lista-alerta2');
+  if(id==='tab-alerta6') renderAlertas(180,365,'lista-alerta6');
+  if(id==='tab-alerta12') renderAlertas(365,99999,'lista-alerta12');
+}
+
+// =============================================
+// FIREBASE — SUSCRIPCIONES
+// =============================================
+function suscribirVisitas(){
+  const {db,ref,onValue}=window._fb;
+  onValue(ref(db,'visitas_lab'),snap=>{
+    S.visitas={};
+    snap.forEach(c=>{ S.visitas[c.key]=c.val(); });
+    if(S.role==='visitador') renderVisView();
+    else renderCorpView();
+    actualizarBadgesAlertas();
+  });
+}
+
+function suscribirUbicaciones(){
+  const {db,ref,onValue}=window._fb;
+  onValue(ref(db,'visitadores_lab'),snap=>{
+    const datos={};
+    snap.forEach(c=>{ datos[c.key]=c.val(); });
+    actualizarMarkersCorp(datos);
+  });
+}
+
+function suscribirAgenda(){
+  const {db,ref,onValue}=window._fb;
+  const hoy=todayStr();
+  onValue(ref(db,`agenda_lab/${S.uid}/${hoy}`),snap=>{
+    S.agenda=[];
+    snap.forEach(c=>S.agenda.push({...c.val(),key:c.key}));
+    S.agenda.sort((a,b)=>a.hora.localeCompare(b.hora));
+    renderAgenda();
+  });
+}
+
+// =============================================
+// GPS EN TIEMPO REAL
+// =============================================
+function iniciarGPS(){
+  if(!navigator.geolocation){setGPS('error','GPS no disponible');return;}
+  setGPS('loading','Obteniendo ubicación...');
+  S.gpsWatch=navigator.geolocation.watchPosition(
+    pos=>{
+      S.gps={lat:pos.coords.latitude,lng:pos.coords.longitude};
+      setGPS('ok',`${S.gps.lat.toFixed(5)}, ${S.gps.lng.toFixed(5)}`);
+      document.getElementById('btn-submit').disabled=false;
+      publicarUbicacion();
+    },
+    ()=>{
+      S.gps={lat:BASE.lat+(Math.random()-.5)*.05,lng:BASE.lng+(Math.random()-.5)*.05};
+      setGPS('ok',`${S.gps.lat.toFixed(5)}, ${S.gps.lng.toFixed(5)} (demo)`);
+      document.getElementById('btn-submit').disabled=false;
+      publicarUbicacion();
+    },
+    {enableHighAccuracy:true,maximumAge:30000,timeout:10000}
+  );
+}
+
+function publicarUbicacion(){
+  if(!S.gps||!window._fb||S.role!=='visitador') return;
+  const {db,ref,set}=window._fb;
+  set(ref(db,`visitadores_lab/${S.uid}`),{
+    ...S.gps,
+    nombre:VISITADORES[S.uid].nombre,
+    especialidad:VISITADORES[S.uid].especialidad,
+    color:VISITADORES[S.uid].color,
+    av:VISITADORES[S.uid].av,
+    online:true, lastSeen:Date.now()
+  });
+}
+
+// =============================================
+// RENDER VISITADOR
+// =============================================
+function renderVisView(){
+  const hoy=todayStr();
+  const todas=Object.values(S.visitas);
+  const mias=todas.filter(v=>v.visId===S.uid);
+  const misHoy=mias.filter(v=>v.entrada&&v.entrada.startsWith(hoy));
+  document.getElementById('stat-hoy').textContent=misHoy.length;
+  document.getElementById('stat-mes').textContent=mias.filter(v=>v.entrada&&v.entrada.startsWith(hoy.slice(0,7))).length;
+  const visitados=new Set(mias.map(v=>v.medId));
+  document.getElementById('stat-pend').textContent=VISITADORES[S.uid].medicos.filter(m=>!visitados.has(m)).length;
+  document.getElementById('stat-receto').textContent=misHoy.filter(v=>v.resultado==='receto').length;
+  const el=document.getElementById('visitas-hoy');
+  if(!misHoy.length){
+    el.innerHTML=`<div class="empty"><div class="empty-icon">🩺</div><h3>Sin visitas hoy</h3><p>Toca "Registrar visita" para comenzar</p></div>`;
+    return;
+  }
+  el.innerHTML=misHoy.slice().sort((a,b)=>new Date(b.entrada)-new Date(a.entrada)).map(v=>cardVisita(v)).join('');
+}
+
+// =============================================
+// RENDER CORPORATIVO
+// =============================================
+function renderCorpView(){
+  const hoy=todayStr();
+  const todas=Object.values(S.visitas);
+  const hoyV=todas.filter(v=>v.entrada&&v.entrada.startsWith(hoy));
+  document.getElementById('stat-corp-hoy').textContent=hoyV.length;
+  document.getElementById('stat-corp-mes').textContent=todas.filter(v=>v.entrada&&v.entrada.startsWith(hoy.slice(0,7))).length;
+  document.getElementById('stat-corp-receto').textContent=hoyV.filter(v=>v.resultado==='receto').length;
+  const semana=new Date();semana.setDate(semana.getDate()-7);
+  const visitadosSem=new Set(todas.filter(v=>v.entrada&&new Date(v.entrada)>semana).map(v=>v.medId));
+  document.getElementById('stat-sin').textContent=Object.keys(MEDICOS).length-visitadosSem.size;
+  const el=document.getElementById('visitas-corp-list');
+  const ultimas=todas.slice().sort((a,b)=>new Date(b.entrada||0)-new Date(a.entrada||0)).slice(0,12);
+  el.innerHTML=ultimas.length?ultimas.map(v=>cardVisita(v)).join(''):`<div class="empty"><div class="empty-icon">📊</div><h3>Sin visitas registradas</h3></div>`;
+  renderVisitadores();
+}
+
+function renderVisitadores(){
+  const hoy=todayStr();
+  const todas=Object.values(S.visitas);
+  document.getElementById('visitadores-grid').innerHTML=Object.entries(VISITADORES).map(([id,vis])=>{
+    const mias=todas.filter(v=>v.visId===id);
+    const hoyV=mias.filter(v=>v.entrada&&v.entrada.startsWith(hoy)).length;
+    const mesV=mias.filter(v=>v.entrada&&v.entrada.startsWith(hoy.slice(0,7))).length;
+    const receto=mias.filter(v=>v.resultado==='receto').length;
+    const ultima=mias.sort((a,b)=>new Date(b.entrada||0)-new Date(a.entrada||0))[0];
+    return `<div class="visitador-card">
+      <div class="vis-header">
+        <div class="vis-avatar" style="background:${vis.color}">${vis.av}</div>
+        <div>
+          <div style="font-weight:600;font-size:15px;">${vis.nombre}</div>
+          <div style="font-size:12px;color:var(--text2);">${vis.especialidad} · ${vis.medicos.length} médicos</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:3px;">${ultima?`Última: ${MEDICOS[ultima.medId]?.nombre||ultima.medId} · ${fmtH(new Date(ultima.entrada))}`:'Sin visitas aún'}</div>
+        </div>
+      </div>
+      <div class="vis-stats">
+        <div class="vis-stat"><div class="vis-stat-n">${hoyV}</div><div class="vis-stat-l">Hoy</div></div>
+        <div class="vis-stat"><div class="vis-stat-n">${mesV}</div><div class="vis-stat-l">Mes</div></div>
+        <div class="vis-stat"><div class="vis-stat-n" style="color:var(--verde)">${receto}</div><div class="vis-stat-l">Recetaron</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// =============================================
+// TARJETA VISITA
+// =============================================
+function cardVisita(v){
+  const med=MEDICOS[v.medId];
+  const vis=VISITADORES[v.visId];
+  const entrada=v.entrada?new Date(v.entrada):null;
+  const salida=v.salida?new Date(v.salida):null;
+  const dur=salida&&entrada?Math.round((salida-entrada)/60000):null;
+  const fbKey=Object.keys(S.visitas).find(k=>S.visitas[k]===v)||'';
+  const resultadoTag={
+    receto:`<span class="tag verde">✅ Recetó</span>`,
+    intereso:`<span class="tag celeste">🔵 Interesó</span>`,
+    rechazo:`<span class="tag rojo">❌ Rechazó</span>`,
+    noestaba:`<span class="tag gris">⚫ No estaba</span>`,
+  }[v.resultado]||'';
+  return `<div class="visita-card">
+    <div class="visita-status ${v.estado||'completada'}"></div>
+    <div class="visita-info">
+      <div class="visita-medico">${med?med.nombre:v.medId}</div>
+      <div class="visita-meta">${med?med.especialidad:''} · ${med?med.institucion:''} · ${vis?vis.nombre:v.visId}</div>
+      <div class="visita-tags">
+        <span class="tag gris">${v.tipo||'rutina'}</span>
+        ${v.producto?`<span class="tag morado">💊 ${v.producto}</span>`:''}
+        ${resultadoTag}
+        ${v.estado==='en-curso'?'<span class="tag celeste">En curso</span>':''}
+        ${v.fotos>0?`<span class="tag amarillo">📷 ${v.fotos}</span>`:''}
+        ${dur?`<span class="tag gris">⏱ ${dur}min</span>`:''}
+      </div>
+      ${v.comentarios?`<div style="font-size:13px;color:var(--text2);margin-top:6px">"${v.comentarios.slice(0,80)}${v.comentarios.length>80?'...':''}"</div>`:''}
+      ${v.estado==='en-curso'&&S.role==='visitador'&&v.visId===S.uid?`<button style="margin-top:8px;background:var(--celeste);color:#000;border:none;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;" onclick="finalizarVisita('${fbKey}')">✓ Finalizar visita</button>`:''}
+      ${S.role==='visitador'&&v.visId===S.uid?`<button onclick="eliminarVisita('${fbKey}')" style="margin-top:6px;background:transparent;border:1px solid var(--rojo);color:var(--rojo);font-size:12px;padding:4px 10px;border-radius:6px;cursor:pointer;margin-left:6px;">🗑 Eliminar</button>`:''}
+    </div>
+    <div class="visita-hora">
+      ${entrada?fmtH(entrada):'—'}<br>
+      ${salida?fmtH(salida):'<span style="color:var(--celeste)">Activa</span>'}
+    </div>
+  </div>`;
+}
+
+// =============================================
+// AGENDA
+// =============================================
+function renderAgenda(){
+  const el=document.getElementById('agenda-list');
+  if(!S.agenda.length){
+    el.innerHTML=`<div class="empty"><div class="empty-icon">📅</div><h3>Sin visitas planificadas</h3><p>Agendá tus visitas del día</p></div>`;
+    return;
+  }
+  el.innerHTML=S.agenda.map(a=>{
+    const med=MEDICOS[a.medId];
+    const visitada=Object.values(S.visitas).some(v=>v.medId===a.medId&&v.visId===S.uid&&v.entrada&&v.entrada.startsWith(todayStr()));
+    return `<div class="agenda-item">
+      <div class="agenda-hora">${a.hora||'--:--'}</div>
+      <div class="agenda-info">
+        <div class="agenda-medico">${med?med.nombre:a.medId}</div>
+        <div class="agenda-lugar">${med?`${med.especialidad} · ${med.institucion}`:''}</div>
+        ${a.notas?`<div style="font-size:11px;color:var(--text3);margin-top:3px;">📝 ${a.notas}</div>`:''}
+      </div>
+      <span class="agenda-status ${visitada?'tag verde':'tag gris'}">${visitada?'✅ Visitada':'⏳ Pendiente'}</span>
+    </div>`;
+  }).join('');
+}
+
+// =============================================
+// MAPAS
+// =============================================
+function initMapVis(){
+  const c=S.gps||BASE;
+  S.mapaS=L.map('mapa').setView([c.lat,c.lng],13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(S.mapaS);
+  const hoy=todayStr();
+  const visitados=new Set(Object.values(S.visitas).filter(v=>v.visId===S.uid&&v.entrada&&v.entrada.startsWith(hoy)).map(v=>v.medId));
+  VISITADORES[S.uid].medicos.forEach(mid=>{
+    const m=MEDICOS[mid];
+    if(!m) return;
+    const ok=visitados.has(mid);
+    const icon=L.divIcon({html:`<div style="width:12px;height:12px;border-radius:50%;background:${ok?'#0EA5E9':'#444'};border:2px solid ${ok?'#0EA5E9':'#666'}"></div>`,className:'',iconSize:[12,12]});
+    L.marker([m.lat,m.lng],{icon}).addTo(S.mapaS).bindPopup(`<b>${m.nombre}</b><br>${m.especialidad}<br>${m.institucion}${ok?'<br><span style="color:#0EA5E9">✅ Visitado hoy</span>':''}`);
+  });
+}
+
+function initMapCorp(){
+  S.mapaC=L.map('mapa-corp').setView([BASE.lat,BASE.lng],12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(S.mapaC);
+  Object.values(MEDICOS).forEach(m=>{
+    const icon=L.divIcon({html:`<div style="width:8px;height:8px;border-radius:50%;background:#2A4A6A;border:1px solid #3A6A9A"></div>`,className:'',iconSize:[8,8]});
+    L.marker([m.lat,m.lng],{icon}).addTo(S.mapaC).bindPopup(`<b>${m.nombre}</b><br>${m.especialidad}`);
+  });
+  const {db,ref,onValue}=window._fb;
+  onValue(ref(db,'visitadores_lab'),snap=>{
+    const datos={};
+    snap.forEach(c=>{datos[c.key]=c.val();});
+    actualizarMarkersCorp(datos);
+  });
+}
+
+function actualizarMarkersCorp(datos){
+  if(!S.mapaC) return;
+  Object.entries(datos).forEach(([id,d])=>{
+    if(!d.lat||!d.lng) return;
+    const vis=VISITADORES[id];
+    if(!vis) return;
+    const online=d.online&&(Date.now()-d.lastSeen)<120000;
+    const icon=L.divIcon({
+      html:`<div style="background:${vis.color};color:#000;padding:4px 8px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;">${vis.av} ${vis.nombre.split(' ')[0]}</div>`,
+      className:'',iconSize:[100,24],iconAnchor:[50,12]
+    });
+    if(S.supMarkers[id]) S.supMarkers[id].setLatLng([d.lat,d.lng]).setIcon(icon);
+    else S.supMarkers[id]=L.marker([d.lat,d.lng],{icon}).addTo(S.mapaC).bindPopup(`<b>${vis.nombre}</b><br>${vis.especialidad}<br>${online?'🟢 En línea':'⚫ Sin actividad'}`);
+  });
+}
+
+// =============================================
+// MODAL REGISTRAR VISITA
+// =============================================
+function abrirModal(){
+  const vis=VISITADORES[S.uid];
+  document.getElementById('sel-medico').innerHTML='<option value="">Seleccioná el médico...</option>'+
+    vis.medicos.map(mid=>{const m=MEDICOS[mid];return m?`<option value="${mid}">${m.nombre} — ${m.especialidad} · ${m.institucion}</option>`:''}).join('');
+  S.fotosFiles=[];
+  document.getElementById('foto-previews').innerHTML='';
+  document.getElementById('inp-comentarios').value='';
+  document.getElementById('sel-producto').value='';
+  document.getElementById('sel-resultado').value='';
+  document.getElementById('modal-overlay').classList.add('open');
+  setGPS('loading','Obteniendo GPS...');
+  document.getElementById('btn-submit').disabled=true;
+  if(S.gps){
+    setGPS('ok',`${S.gps.lat.toFixed(5)}, ${S.gps.lng.toFixed(5)}`);
+    document.getElementById('btn-submit').disabled=false;
+  } else iniciarGPS();
+}
+
+function cerrarModal(){document.getElementById('modal-overlay').classList.remove('open');}
+function cerrarModalOut(e){if(e.target===document.getElementById('modal-overlay'))cerrarModal();}
+
+function prevFotos(e){
+  S.fotosFiles=Array.from(e.target.files);
+  const c=document.getElementById('foto-previews');
+  c.innerHTML='';
+  S.fotosFiles.forEach(f=>{
+    const img=document.createElement('img');
+    img.src=URL.createObjectURL(f);img.className='foto-preview';
+    c.appendChild(img);
+  });
+}
+
+async function guardarVisita(){
+  const medId=document.getElementById('sel-medico').value;
+  const producto=document.getElementById('sel-producto').value;
+  const resultado=document.getElementById('sel-resultado').value;
+  if(!medId){showToast('Seleccioná un médico','error');return;}
+  if(!resultado){showToast('Seleccioná el resultado','error');return;}
+  if(!S.gps){showToast('Esperando GPS...','error');return;}
+  document.getElementById('btn-submit').disabled=true;
+  document.getElementById('btn-submit').textContent='Guardando...';
+  let fotosUrls=[];
+  if(S.fotosFiles.length>0&&window._fb){
+    const {storage,sRef,uploadBytes,getDownloadURL}=window._fb;
+    for(const f of S.fotosFiles){
+      try{
+        const r=sRef(storage,`visitas_lab/${Date.now()}_${f.name}`);
+        const snap=await uploadBytes(r,f);
+        const url=await getDownloadURL(snap.ref);
+        fotosUrls.push(url);
+      }catch(e){console.warn('Error foto',e);}
+    }
+  }
+  const visita={
+    visId:S.uid, medId, producto, resultado,
+    tipo:document.getElementById('sel-tipo').value,
+    comentarios:document.getElementById('inp-comentarios').value.trim(),
+    fotos:fotosUrls.length, fotosUrls,
+    lat:S.gps.lat, lng:S.gps.lng,
+    entrada:new Date().toISOString(),
+    salida:null, estado:'en-curso',
+  };
+  const {db,ref,push}=window._fb;
+  push(ref(db,'visitas_lab'),visita)
+    .then(()=>{ cerrarModal(); showToast('✅ Visita registrada'); })
+    .catch(e=>{ console.error(e); showToast('Error guardando','error'); })
+    .finally(()=>{ document.getElementById('btn-submit').disabled=false; document.getElementById('btn-submit').textContent='Guardar visita ✓'; });
+}
+
+function finalizarVisita(key){
+  if(!key||!window._fb) return;
+  const {db,ref,update}=window._fb;
+  update(ref(db,`visitas_lab/${key}`),{salida:new Date().toISOString(),estado:'completada'})
+    .then(()=>showToast('✅ Visita finalizada'))
+    .catch(()=>showToast('Error al finalizar','error'));
+}
+
+function eliminarVisita(key){
+  if(!key||!window._fb) return;
+  if(!confirm('¿Seguro que querés eliminar esta visita?')) return;
+  const {db,ref,remove}=window._fb;
+  remove(ref(db,`visitas_lab/${key}`))
+    .then(()=>showToast('🗑 Visita eliminada'))
+    .catch(()=>showToast('Error al eliminar','error'));
+}
+
+// =============================================
+// MODAL AGENDA
+// =============================================
+function abrirModalAgenda(){
+  const vis=VISITADORES[S.uid];
+  document.getElementById('agenda-medico').innerHTML='<option value="">Seleccioná el médico...</option>'+
+    vis.medicos.map(mid=>{const m=MEDICOS[mid];return m?`<option value="${mid}">${m.nombre} — ${m.institucion}</option>`:''}).join('');
+  document.getElementById('modal-agenda-overlay').classList.add('open');
+}
+function cerrarModalAgenda(){document.getElementById('modal-agenda-overlay').classList.remove('open');}
+function cerrarModalAgendaOut(e){if(e.target===document.getElementById('modal-agenda-overlay'))cerrarModalAgenda();}
+
+function guardarAgenda(){
+  const medId=document.getElementById('agenda-medico').value;
+  const hora=document.getElementById('agenda-hora').value;
+  const notas=document.getElementById('agenda-notas').value.trim();
+  if(!medId){showToast('Seleccioná un médico','error');return;}
+  if(!hora){showToast('Ingresá la hora','error');return;}
+  if(!window._fb){showToast('Sin conexión','error');return;}
+  const {db,ref,push}=window._fb;
+  push(ref(db,`agenda_lab/${S.uid}/${todayStr()}`),{medId,hora,notas,creado:Date.now()})
+    .then(()=>{ cerrarModalAgenda(); showToast('📅 Visita agendada'); })
+    .catch(()=>showToast('Error al agendar','error'));
+}
+
+// =============================================
+// MODAL NUEVO MÉDICO (solo corporativo)
+// =============================================
+function abrirModalMedico(){
+  const sel=document.getElementById('med-visitador');
+  sel.innerHTML='<option value="">Seleccioná un visitador...</option>'+
+    Object.entries(VISITADORES).map(([id,v])=>`<option value="${id}">${v.nombre} — ${v.especialidad}</option>`).join('');
+  ['med-nombre','med-institucion','med-ciudad','med-lat','med-lng'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('med-especialidad').value='';
+  document.getElementById('modal-medico-overlay').classList.add('open');
+}
+function cerrarModalMedico(){document.getElementById('modal-medico-overlay').classList.remove('open');}
+function cerrarModalMedicoOut(e){if(e.target===document.getElementById('modal-medico-overlay'))cerrarModalMedico();}
+
+function guardarNuevoMedico(){
+  const nombre=document.getElementById('med-nombre').value.trim();
+  const especialidad=document.getElementById('med-especialidad').value;
+  const institucion=document.getElementById('med-institucion').value.trim();
+  const ciudad=document.getElementById('med-ciudad').value.trim();
+  const lat=parseFloat(document.getElementById('med-lat').value);
+  const lng=parseFloat(document.getElementById('med-lng').value);
+  const visId=document.getElementById('med-visitador').value;
+  if(!nombre){showToast('Ingresá el nombre','error');return;}
+  if(!especialidad){showToast('Seleccioná especialidad','error');return;}
+  if(!institucion){showToast('Ingresá la institución','error');return;}
+  if(!ciudad){showToast('Ingresá la ciudad','error');return;}
+  if(isNaN(lat)||isNaN(lng)){showToast('Ingresá coordenadas válidas','error');return;}
+  if(!visId){showToast('Seleccioná un visitador','error');return;}
+  const newId='med'+Date.now();
+  MEDICOS[newId]={id:newId,nombre,especialidad,institucion,ciudad,lat,lng};
+  if(VISITADORES[visId]) VISITADORES[visId].medicos.push(newId);
+  if(window._fb){
+    const {db,ref,set}=window._fb;
+    set(ref(db,`medicos_lab/${newId}`),{id:newId,nombre,especialidad,institucion,ciudad,lat,lng,visId})
+      .then(()=>{ cerrarModalMedico(); showToast(`✅ Dr/a. ${nombre} agregado/a`); })
+      .catch(()=>showToast('Error al guardar','error'));
+  } else {
+    cerrarModalMedico();
+    showToast(`✅ Dr/a. ${nombre} agregado/a`);
+  }
+}
+
+// =============================================
+// ALERTAS SIN VISITA
+// =============================================
+function renderAlertas(minDias,maxDias,containerId){
+  const ahora=Date.now();
+  const isCorp=S.role==='corporativo';
+  const ultimaVisita={};
+  Object.values(S.visitas).forEach(v=>{
+    if(!v.entrada) return;
+    const mid=String(v.medId);
+    const key=isCorp?mid:`${v.visId}_${mid}`;
+    const t=new Date(v.entrada).getTime();
+    if(!ultimaVisita[key]||t>ultimaVisita[key].t) ultimaVisita[key]={t,visId:v.visId,medId:mid};
+  });
+  let lista=[];
+  if(isCorp){
+    Object.entries(MEDICOS).forEach(([mid,med])=>{
+      const uv=ultimaVisita[mid];
+      const d=uv?Math.floor((ahora-uv.t)/86400000):9999;
+      const visId=uv?uv.visId:Object.entries(VISITADORES).find(([,v])=>v.medicos.includes(mid))?.[0]||'?';
+      if(d>=minDias&&d<maxDias) lista.push({med,visId,d});
+    });
+  } else {
+    VISITADORES[S.uid].medicos.forEach(mid=>{
+      const med=MEDICOS[mid];
+      if(!med) return;
+      const key=`${S.uid}_${mid}`;
+      const uv=ultimaVisita[key];
+      const d=uv?Math.floor((ahora-uv.t)/86400000):9999;
+      if(d>=minDias&&d<maxDias) lista.push({med,visId:S.uid,d});
+    });
+  }
+  lista.sort((a,b)=>b.d-a.d);
+  const el=document.getElementById(containerId);
+  if(!lista.length){
+    el.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><h3>No hay médicos en esta categoría</h3></div>`;
+    return;
+  }
+  let color='#B45309',bg='#FAEEDA';
+  if(minDias>=365){color='#501313';bg='#F7C1C1';}
+  else if(minDias>=180){color='#A32D2D';bg='#FCEBEB';}
+  el.innerHTML=`<div style="background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--border)">
+    <div style="padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+      <span style="font-size:14px;font-weight:600;">${lista.length} médicos</span>
+    </div>
+    ${lista.map(({med,visId,d})=>{
+      const vis=VISITADORES[visId];
+      return `<div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);">
+        <div>
+          <p style="margin:0;font-size:14px;font-weight:500;">${med.nombre}</p>
+          <p style="margin:0;font-size:12px;color:var(--text2);">${med.especialidad} · ${med.institucion} · ${vis?vis.nombre:'?'}</p>
+        </div>
+        <span style="background:${bg};color:${color};font-size:12px;padding:3px 10px;border-radius:99px;white-space:nowrap;">${d===9999?'Nunca visitado':'Hace '+d+' días'}</span>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function actualizarBadgesAlertas(){
+  const ahora=Date.now();
+  const isCorp=S.role==='corporativo';
+  const ultimaVisita={};
+  Object.values(S.visitas).forEach(v=>{
+    if(!v.entrada) return;
+    const mid=String(v.medId);
+    const key=isCorp?mid:`${v.visId}_${mid}`;
+    const t=new Date(v.entrada).getTime();
+    if(!ultimaVisita[key]||t>ultimaVisita[key]) ultimaVisita[key]=t;
+  });
+  const contar=(min,max)=>{
+    let n=0;
+    const meds=isCorp?Object.keys(MEDICOS):VISITADORES[S.uid]?.medicos||[];
+    meds.forEach(mid=>{
+      const key=isCorp?mid:`${S.uid}_${mid}`;
+      const t=ultimaVisita[key];
+      const d=t?Math.floor((ahora-t)/86400000):9999;
+      if(d>=min&&d<max) n++;
+    });
+    return n;
+  };
+  [['tab-alerta2',60,180],['tab-alerta6',180,365],['tab-alerta12',365,99999]].forEach(([tab,min,max])=>{
+    const badge=document.getElementById('badge-'+tab);
+    if(!badge) return;
+    const n=contar(min,max);
+    if(n>0){badge.textContent=n;badge.style.display='inline';}
+    else badge.style.display='none';
+  });
+}
+
+// =============================================
+// HISTORIAL
+// =============================================
+function renderHistorial(){
+  const isCorp=S.role==='corporativo';
+  let visitas=Object.values(S.visitas);
+  if(!isCorp) visitas=visitas.filter(v=>v.visId===S.uid);
+  visitas.sort((a,b)=>new Date(b.entrada||0)-new Date(a.entrada||0));
+  const fw=document.getElementById('filtros-wrap');
+  if(isCorp){
+    fw.innerHTML=['Todos',...Object.values(VISITADORES).map(v=>v.nombre)].map((f,i)=>
+      `<button class="filtro-btn${i===0?' active':''}" onclick="filtrarH(this,'${f}')">${f}</button>`
+    ).join('');
+  } else {
+    fw.innerHTML=['Todos','rutina','seguimiento','lanzamiento','capacitacion','urgente'].map((f,i)=>
+      `<button class="filtro-btn${i===0?' active':''}" onclick="filtrarH(this,'${f}')">${f.charAt(0).toUpperCase()+f.slice(1)}</button>`
+    ).join('');
+  }
+  renderTabla(visitas);
+}
+
+function filtrarH(btn,f){
+  document.querySelectorAll('.filtro-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  let v=Object.values(S.visitas);
+  if(S.role==='visitador') v=v.filter(x=>x.visId===S.uid);
+  if(f!=='todos'&&f!=='Todos'){
+    if(S.role==='corporativo'){
+      const id=Object.entries(VISITADORES).find(([,s])=>s.nombre===f)?.[0];
+      if(id) v=v.filter(x=>x.visId===id);
+    } else {
+      v=v.filter(x=>x.tipo===f);
+    }
+  }
+  renderTabla(v.sort((a,b)=>new Date(b.entrada||0)-new Date(a.entrada||0)));
+}
+
+function renderTabla(visitas){
+  const tb=document.getElementById('tabla-historial');
+  if(!visitas.length){tb.innerHTML='<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--text2)">Sin visitas</td></tr>';return;}
+  const resultadoLabel={receto:'✅ Recetó',intereso:'🔵 Interesó',rechazo:'❌ Rechazó',noestaba:'⚫ No estaba'};
+  tb.innerHTML=visitas.map(v=>{
+    const med=MEDICOS[v.medId];
+    const vis=VISITADORES[v.visId];
+    const e=v.entrada?new Date(v.entrada):null;
+    const s=v.salida?new Date(v.salida):null;
+    return `<tr>
+      <td><b>${med?.nombre||v.medId}</b></td>
+      <td>${med?.especialidad||''}</td>
+      <td>${vis?.nombre||v.visId}</td>
+      <td>${v.producto||'—'}</td>
+      <td>${resultadoLabel[v.resultado]||'—'}</td>
+      <td>${e?fmtFH(e):'—'}</td>
+      <td>${s?fmtFH(s):'Activa'}</td>
+      <td><span style="font-size:11px;padding:2px 8px;border-radius:99px;background:${v.estado==='en-curso'?'rgba(14,165,233,.15)':'rgba(16,185,129,.15)'};color:${v.estado==='en-curso'?'var(--celeste)':'var(--verde)'}">${v.estado||'?'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// =============================================
+// EXPORTAR EXCEL
+// =============================================
+function exportarExcel(){
+  const isCorp=S.role==='corporativo';
+  let visitas=Object.values(S.visitas);
+  if(!isCorp) visitas=visitas.filter(v=>v.visId===S.uid);
+  visitas.sort((a,b)=>new Date(b.entrada||0)-new Date(a.entrada||0));
+  const resultadoLabel={receto:'Recetó',intereso:'Interesó',rechazo:'Rechazó',noestaba:'No estaba'};
+  const rows=[['Médico','Especialidad','Institución','Ciudad','Visitador','Producto','Resultado','Tipo','Fecha Entrada','Hora Entrada','Fecha Salida','Hora Salida','Duración (min)','Fotos','Estado','Lat','Lng']];
+  visitas.forEach(v=>{
+    const med=MEDICOS[v.medId]||{};
+    const vis=VISITADORES[v.visId]||{};
+    const e=v.entrada?new Date(v.entrada):null;
+    const s=v.salida?new Date(v.salida):null;
+    const dur=e&&s?Math.round((s-e)/60000):'';
+    const fmtF=d=>d?d.toLocaleDateString('es'):'';
+    const fmtHr=d=>d?d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'}):'';
+    rows.push([med.nombre||v.medId,med.especialidad||'',med.institucion||'',med.ciudad||'',vis.nombre||v.visId,v.producto||'',resultadoLabel[v.resultado]||'',v.tipo||'',fmtF(e),fmtHr(e),fmtF(s),fmtHr(s),dur,v.fotos||0,v.estado||'',v.lat||'',v.lng||'']);
+  });
+  const bom='\uFEFF';
+  const csv=bom+rows.map(r=>r.map(c=>{const val=String(c).replace(/"/g,'""');return val.includes(',')||val.includes('\n')||val.includes('"')?`"${val}"`:val;}).join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  const fecha=new Date().toLocaleDateString('es').replace(/\//g,'-');
+  a.href=url;a.download=`LabTrack_Historial_${fecha}.csv`;a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ Excel descargado');
+}
+
+// =============================================
+// GPS INDICATOR
+// =============================================
+function setGPS(s,t){
+  const el=document.getElementById('gps-ind');
+  el.className='gps-indicator'+(s==='ok'?' ok':s==='loading'?' loading':' error');
+  document.getElementById('gps-txt').textContent=t;
+}
+
+// =============================================
+// UTILS
+// =============================================
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function fmtH(d){return d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});}
+function fmtFH(d){return d.toLocaleDateString('es',{day:'2-digit',month:'2-digit'})+' '+fmtH(d);}
+function showToast(msg,type=''){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.className='toast'+(type?' '+type:'');
+  setTimeout(()=>t.classList.add('show'),10);
+  setTimeout(()=>t.classList.remove('show'),3200);
+}
+document.getElementById('input-admin').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
+</script>
+</body>
+</html>
